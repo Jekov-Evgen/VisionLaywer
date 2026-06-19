@@ -37,15 +37,18 @@ EMBED_TPM = int(os.getenv("VL_EMBED_TPM", "40000"))
 MAX_REQUEST_TOKENS = 30000     # бюджет токенів на один запит (< TPM)
 
 # Завантажуємо .env: у dev — з кореня проєкту; у запакованому — з ресурсів/поряд із exe.
+# encoding="utf-8-sig" прибирає BOM, якщо .env записаний у Windows (інакше ключ "ламається").
 for _envp in [PROJECT_ROOT / ".env", MEIPASS / ".env" if MEIPASS else None,
               Path(sys.executable).parent / ".env" if FROZEN else None]:
     if _envp and _envp.exists():
-        load_dotenv(_envp)
+        load_dotenv(_envp, encoding="utf-8-sig")
 
 
 def get_api_key() -> str:
     """Повертає ключ OpenAI з .env (`OPENAIAPI`)."""
     key = os.getenv("OPENAIAPI") or os.getenv("OPENAI_API_KEY")
+    # прибираємо можливий BOM/пробіли/лапки навколо значення
+    key = (key or "").lstrip("﻿").strip().strip('"').strip("'")
     if not key:
         raise RuntimeError(
             "Не знайдено ключ OpenAI. Додайте OPENAIAPI=<ключ> у файл .env."

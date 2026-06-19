@@ -11,7 +11,9 @@ binaries = []
 hiddenimports = []
 
 # Пакети, які PyInstaller погано підхоплює автоматично — збираємо повністю.
-for pkg in ('chromadb', 'onnxruntime', 'tokenizers', 'tiktoken', 'tiktoken_ext'):
+# certifi — КРИТИЧНО: без CA-сертифікатів HTTPS-виклики до OpenAI падають у запакованому .exe.
+for pkg in ('chromadb', 'onnxruntime', 'tokenizers', 'tiktoken', 'tiktoken_ext',
+            'certifi', 'openai', 'httpx', 'httpcore'):
     try:
         d, b, h = collect_all(pkg)
         datas += d; binaries += b; hiddenimports += h
@@ -21,6 +23,7 @@ for pkg in ('chromadb', 'onnxruntime', 'tokenizers', 'tiktoken', 'tiktoken_ext')
 # uvicorn / fastapi / наш код
 hiddenimports += collect_submodules('uvicorn')
 hiddenimports += [
+    'certifi', 'openai', 'httpx', 'httpcore', 'h11', 'anyio', 'sniffio',
     'app.server',
     'visionlawyer', 'visionlawyer.config', 'visionlawyer.rag',
     'visionlawyer.retriever', 'visionlawyer.store',

@@ -26,14 +26,17 @@ jobs:
           pip install -r requirements.txt
           pip install pyinstaller
 
-      - name: Write API key
-        run: echo "OPENAIAPI=${{ secrets.OPENAIAPI }}" > .env
+      - name: Write API key (no BOM)
+        run: |
+          [System.IO.File]::WriteAllText("$PWD/.env", "OPENAIAPI=${{ secrets.OPENAIAPI }}")
 
-      - name: Build vector index (Chroma)
+      - name: Download prebuilt vector index (no re-embedding)
         env:
-          PYTHONPATH: src
-          VL_EMBED_TPM: '1000000'
-        run: python -m visionlawyer.ingest --reset
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download data-v1 --repo ${{ github.repository }} --pattern chroma_db.zip --clobber
+          Expand-Archive -Path chroma_db.zip -DestinationPath . -Force
+          python -c "import chromadb,os; c=chromadb.PersistentClient(path='chroma_db'); print('indexed:', c.get_collection('ukr_codex').count())"
 
       - name: Build backend exe (PyInstaller)
         run: pyinstaller server.spec --distpath dist/backend --clean -y

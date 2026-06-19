@@ -62,14 +62,17 @@ def ask(req: AskRequest):
     question = (req.question or "").strip()
     if not question:
         return AskResponse(answer="Введіть, будь ласка, питання.", sources=[])
-    client, collection = _ensure_ready()
-    if collection.count() == 0:
-        return AskResponse(
-            answer="Індекс порожній. Спочатку виконайте індексацію (python -m visionlawyer.ingest).",
-            sources=[],
-        )
-    res = answer(question, client=client, collection=collection)
-    return AskResponse(answer=res["answer"], sources=res["sources"])
+    try:
+        client, collection = _ensure_ready()
+        if collection.count() == 0:
+            return AskResponse(
+                answer="Індекс порожній. Спочатку виконайте індексацію (python -m visionlawyer.ingest).",
+                sources=[],
+            )
+        res = answer(question, client=client, collection=collection)
+        return AskResponse(answer=res["answer"], sources=res["sources"])
+    except Exception as e:  # noqa: BLE001 — повертаємо помилку як JSON, а не голий 500
+        return AskResponse(answer=f"Помилка обробки запиту: {type(e).__name__}: {e}", sources=[])
 
 
 @app.get("/")
