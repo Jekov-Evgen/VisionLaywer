@@ -12,6 +12,13 @@ from __future__ import annotations
 import sys
 import time
 
+# Windows-консоль (cp1252) не виводить кирилицю в print() -> примусовий UTF-8.
+for _stream in (sys.stdout, sys.stderr):
+    try:
+        _stream.reconfigure(encoding="utf-8")
+    except Exception:  # noqa: BLE001
+        pass
+
 from . import config
 from .parsing import parse_all
 from .chunking import chunk_all
