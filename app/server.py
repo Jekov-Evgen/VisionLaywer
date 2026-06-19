@@ -15,6 +15,8 @@ SRC = Path(__file__).resolve().parents[1] / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
+import logging
+import tempfile
 import traceback
 
 from fastapi import FastAPI, Request
@@ -27,7 +29,21 @@ from visionlawyer.rag import answer
 from visionlawyer.store import get_collection
 
 # Маркер версії збірки — щоб бачити у застосунку, що запущено саме новий білд.
-BUILD = "2026-06-19c"
+BUILD = "0.2.0"
+
+# Лог-файл у системному TEMP (на Windows: %TEMP%\visionlawyer.log) — туди пишемо реальні помилки.
+LOG_PATH = Path(tempfile.gettempdir()) / "visionlawyer.log"
+logging.basicConfig(
+    filename=str(LOG_PATH), level=logging.INFO,
+    format="%(asctime)s %(levelname)s %(message)s", encoding="utf-8",
+)
+log = logging.getLogger("visionlawyer")
+try:
+    _key = config.get_api_key()
+    _keyinfo = f"present(len={len(_key)})"
+except Exception as _e:  # noqa: BLE001
+    _keyinfo = f"MISSING ({_e})"
+log.info("START build=%s frozen=%s key=%s chroma=%s", BUILD, config.FROZEN, _keyinfo, config.CHROMA_DIR)
 
 # У запакованому застосунку (PyInstaller) статика лежить у sys._MEIPASS/web.
 WEB_DIR = (config.MEIPASS / "web") if config.FROZEN else (Path(__file__).resolve().parent / "web")
@@ -56,6 +72,7 @@ class AskResponse(BaseModel):
 @app.exception_handler(Exception)
 async def all_errors(request: Request, exc: Exception):
     # Жодного голого "Internal Server Error" — завжди JSON із текстом помилки.
+    log.error("UNHANDLED %s\n%s", exc, traceback.format_exc())
     return JSONResponse(
         status_code=200,
         content={"answer": f"Помилка сервера: {type(exc).__name__}: {exc}", "sources": []},
@@ -66,9 +83,11 @@ async def all_errors(request: Request, exc: Exception):
 def health():
     try:
         coll = get_collection()
-        return {"ok": True, "indexed": coll.count(), "model": config.CHAT_MODEL, "build": BUILD}
+        return {"ok": True, "indexed": coll.count(), "model": config.CHAT_MODEL,
+                "build": BUILD, "log": str(LOG_PATH)}
     except Exception as e:  # noqa: BLE001
-        return {"ok": False, "error": str(e), "build": BUILD}
+        log.error("HEALTH FAIL %s\n%s", e, traceback.format_exc())
+        return {"ok": False, "error": str(e), "build": BUILD, "log": str(LOG_PATH)}
 
 
 @app.post("/api/ask", response_model=AskResponse)
@@ -86,6 +105,7 @@ def ask(req: AskRequest):
         res = answer(question, client=client, collection=collection)
         return AskResponse(answer=res["answer"], sources=res["sources"])
     except Exception as e:  # noqa: BLE001 — повертаємо помилку як JSON, а не голий 500
+        log.error("ASK FAIL %s\n%s", e, traceback.format_exc())
         return AskResponse(answer=f"Помилка обробки запиту: {type(e).__name__}: {e}", sources=[])
 
 
