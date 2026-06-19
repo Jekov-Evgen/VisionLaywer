@@ -15,14 +15,19 @@ SRC = Path(__file__).resolve().parents[1] / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-from fastapi import FastAPI
-from fastapi.responses import FileResponse
+import traceback
+
+from fastapi import FastAPI, Request
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from visionlawyer import config
 from visionlawyer.rag import answer
 from visionlawyer.store import get_collection
+
+# Маркер версії збірки — щоб бачити у застосунку, що запущено саме новий білд.
+BUILD = "2026-06-19c"
 
 # У запакованому застосунку (PyInstaller) статика лежить у sys._MEIPASS/web.
 WEB_DIR = (config.MEIPASS / "web") if config.FROZEN else (Path(__file__).resolve().parent / "web")
@@ -48,13 +53,22 @@ class AskResponse(BaseModel):
     sources: list[str]
 
 
+@app.exception_handler(Exception)
+async def all_errors(request: Request, exc: Exception):
+    # Жодного голого "Internal Server Error" — завжди JSON із текстом помилки.
+    return JSONResponse(
+        status_code=200,
+        content={"answer": f"Помилка сервера: {type(exc).__name__}: {exc}", "sources": []},
+    )
+
+
 @app.get("/api/health")
 def health():
     try:
         coll = get_collection()
-        return {"ok": True, "indexed": coll.count(), "model": config.CHAT_MODEL}
+        return {"ok": True, "indexed": coll.count(), "model": config.CHAT_MODEL, "build": BUILD}
     except Exception as e:  # noqa: BLE001
-        return {"ok": False, "error": str(e)}
+        return {"ok": False, "error": str(e), "build": BUILD}
 
 
 @app.post("/api/ask", response_model=AskResponse)

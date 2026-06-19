@@ -77,8 +77,15 @@ async function ask(question) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ question }),
     });
-    const data = await resp.json();
+    const raw = await resp.text();
     typing.remove();
+    let data;
+    try {
+      data = JSON.parse(raw);
+    } catch {
+      // не JSON (напр. голий 500) — показуємо сирий текст відповіді сервера
+      data = { answer: `Сервер повернув не-JSON (HTTP ${resp.status}): ${raw.slice(0, 300)}`, sources: [] };
+    }
     addMessage("bot", renderMarkdown(data.answer || ""), data.sources);
   } catch (e) {
     typing.remove();
@@ -124,7 +131,7 @@ document.getElementById("examples")?.addEventListener("click", (e) => {
     const r = await fetch("/api/health");
     const d = await r.json();
     if (d.ok) {
-      statusEl.textContent = `${d.indexed.toLocaleString("uk")} статей · ${d.model}`;
+      statusEl.textContent = `${d.indexed.toLocaleString("uk")} статей · ${d.model} · build ${d.build || "?"}`;
       statusEl.classList.add("ok");
     } else {
       statusEl.textContent = "помилка індексу";
