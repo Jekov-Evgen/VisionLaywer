@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VisionLawyer — юридичний асистент</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <span class="logo">⚖️</span>
+        <div>
+          <div class="title">VisionLawyer</div>
+          <div class="subtitle">Юридичний асистент за кодексами України</div>
+        </div>
+      </div>
+      <div id="status" class="status">…</div>
+    </header>
+
+    <main id="chat" class="chat">
+      <div class="welcome" id="welcome">
+        <h1>Запитайте про законодавство України</h1>
+        <p>Відповіді ґрунтуються виключно на текстах кодексів і містять посилання на статті.</p>
+        <div class="examples" id="examples">
+          <button class="example">Які підстави для розірвання шлюбу?</button>
+          <button class="example">Який загальний строк позовної давності?</button>
+          <button class="example">Скільки днів щорічної відпустки за КЗпП?</button>
+          <button class="example">Що таке договір купівлі-продажу (ст. 655 ЦК)?</button>
+        </div>
+      </div>
+    </main>
+
+    <footer class="composer">
+      <form id="form" class="composer-inner">
+        <textarea id="input" rows="1" placeholder="Введіть питання…" autocomplete="off"></textarea>
+        <button id="send" type="submit" title="Надіслати">➤</button>
+      </form>
+      <div class="hint">Натисніть Enter, щоб надіслати · Shift+Enter — новий рядок</div>
+    </footer>
+  </div>
+  <script src="/app.js"></script>
+</body>
+</html>

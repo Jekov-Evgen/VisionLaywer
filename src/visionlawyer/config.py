@@ -1,0 +1,60 @@
+"""Конфігурація VisionLawyer: шляхи, моделі, ключ OpenAI.
+
+Ключ зберігається в .env під НЕстандартним ім'ям `OPENAIAPI` (не OPENAI_API_KEY),
+тому читаємо саме його.
+"""
+from __future__ import annotations
+
+import os
+import sys
+from pathlib import Path
+
+from dotenv import load_dotenv
+
+# --- Шляхи ---
+# У запакованому застосунку (PyInstaller) ресурси лежать у sys._MEIPASS.
+FROZEN = getattr(sys, "frozen", False)
+MEIPASS = Path(getattr(sys, "_MEIPASS", "")) if FROZEN else None
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+DATA_DIR = PROJECT_ROOT / "data_laywer" / "codex"
+# CHROMA_DIR можна перевизначити через env (потрібно у запакованому desktop-застосунку).
+CHROMA_DIR = Path(os.getenv("VL_CHROMA_DIR", str(PROJECT_ROOT / "chroma_db")))
+COLLECTION_NAME = "ukr_codex"
+
+# --- Моделі OpenAI ---
+EMBED_MODEL = "text-embedding-3-large"
+# Проект OpenAI дозволяє лише gpt-5.5 (reasoning-модель).
+CHAT_MODEL = os.getenv("VL_CHAT_MODEL", "gpt-5.5")
+
+# --- Параметри RAG ---
+TOP_K = 6
+MAX_ARTICLE_TOKENS = 1500      # статті довші — ріжемо на під-чанки
+SUBCHUNK_OVERLAP_TOKENS = 150
+
+# Ліміти embeddings API (Tier 0 = 40000 TPM). Можна підняти через env при апгрейді тарифу:
+#   VL_EMBED_TPM=1000000 python -m visionlawyer.ingest
+EMBED_TPM = int(os.getenv("VL_EMBED_TPM", "40000"))
+MAX_REQUEST_TOKENS = 30000     # бюджет токенів на один запит (< TPM)
+
+# Завантажуємо .env: у dev — з кореня проєкту; у запакованому — з ресурсів/поряд із exe.
+for _envp in [PROJECT_ROOT / ".env", MEIPASS / ".env" if MEIPASS else None,
+              Path(sys.executable).parent / ".env" if FROZEN else None]:
+    if _envp and _envp.exists():
+        load_dotenv(_envp)
+
+
+def get_api_key() -> str:
+    """Повертає ключ OpenAI з .env (`OPENAIAPI`)."""
+    key = os.getenv("OPENAIAPI") or os.getenv("OPENAI_API_KEY")
+    if not key:
+        raise RuntimeError(
+            "Не знайдено ключ OpenAI. Додайте OPENAIAPI=<ключ> у файл .env."
+        )
+    return key
+
+
+def get_client():
+    """Створює клієнт OpenAI з ключем із .env."""
+    from openai import OpenAI
+
+    return OpenAI(api_key=get_api_key())

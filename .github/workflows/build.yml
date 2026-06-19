@@ -1,0 +1,56 @@
+name: Build Windows Installer
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install Python dependencies
+        run: |
+          pip install -r requirements.txt
+          pip install pyinstaller
+
+      - name: Write API key
+        run: echo "OPENAIAPI=${{ secrets.OPENAIAPI }}" > .env
+
+      - name: Build vector index (Chroma)
+        env:
+          PYTHONPATH: src
+          VL_EMBED_TPM: '1000000'
+        run: python -m visionlawyer.ingest --reset
+
+      - name: Build backend exe (PyInstaller)
+        run: pyinstaller server.spec --distpath dist/backend --clean -y
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install frontend dependencies
+        run: cd desktop && npm install
+
+      - name: Build Windows installer (electron-builder)
+        working-directory: desktop
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: npx electron-builder --win --publish never
+
+      - name: Upload installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: VisionLawyer-Windows-Installer
+          path: release/*.exe

@@ -1,0 +1,88 @@
+"""FastAPI backend for VisionLawyer.
+
+Exposes POST /api/ask (wraps the RAG core) and serves the static chat UI at /.
+
+Run:  PYTHONPATH=src python -m app.server
+"""
+from __future__ import annotations
+
+import os
+import sys
+from pathlib import Path
+
+# дозволяє запуск як `python -m app.server` без встановлення пакета
+SRC = Path(__file__).resolve().parents[1] / "src"
+if str(SRC) not in sys.path:
+    sys.path.insert(0, str(SRC))
+
+from fastapi import FastAPI
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel
+
+from visionlawyer import config
+from visionlawyer.rag import answer
+from visionlawyer.store import get_collection
+
+# У запакованому застосунку (PyInstaller) статика лежить у sys._MEIPASS/web.
+WEB_DIR = (config.MEIPASS / "web") if config.FROZEN else (Path(__file__).resolve().parent / "web")
+
+app = FastAPI(title="VisionLawyer")
+
+_state: dict = {}
+
+
+def _ensure_ready():
+    if "client" not in _state:
+        _state["client"] = config.get_client()
+        _state["collection"] = get_collection()
+    return _state["client"], _state["collection"]
+
+
+class AskRequest(BaseModel):
+    question: str
+
+
+class AskResponse(BaseModel):
+    answer: str
+    sources: list[str]
+
+
+@app.get("/api/health")
+def health():
+    try:
+        coll = get_collection()
+        return {"ok": True, "indexed": coll.count(), "model": config.CHAT_MODEL}
+    except Exception as e:  # noqa: BLE001
+        return {"ok": False, "error": str(e)}
+
+
+@app.post("/api/ask", response_model=AskResponse)
+def ask(req: AskRequest):
+    question = (req.question or "").strip()
+    if not question:
+        return AskResponse(answer="Введіть, будь ласка, питання.", sources=[])
+    client, collection = _ensure_ready()
+    if collection.count() == 0:
+        return AskResponse(
+            answer="Індекс порожній. Спочатку виконайте індексацію (python -m visionlawyer.ingest).",
+            sources=[],
+        )
+    res = answer(question, client=client, collection=collection)
+    return AskResponse(answer=res["answer"], sources=res["sources"])
+
+
+@app.get("/")
+def index():
+    return FileResponse(WEB_DIR / "index.html")
+
+
+app.mount("/", StaticFiles(directory=WEB_DIR), name="static")
+
+
+if __name__ == "__main__":
+    import uvicorn
+
+    host = os.getenv("VL_HOST", "127.0.0.1")
+    port = int(os.getenv("VL_PORT", "8000"))
+    uvicorn.run(app, host=host, port=port, log_level="info")
