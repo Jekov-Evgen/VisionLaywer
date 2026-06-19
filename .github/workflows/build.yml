@@ -15,8 +15,6 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
-        with:
-          lfs: true
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -32,8 +30,13 @@ jobs:
         run: |
           [System.IO.File]::WriteAllText("$PWD/.env", "OPENAIAPI=${{ secrets.OPENAIAPI }}")
 
-      - name: Verify vector index (from repo LFS, no re-embedding)
-        run: python -c "import chromadb; c=chromadb.PersistentClient(path='chroma_db'); print('indexed:', c.get_collection('ukr_codex').count())"
+      - name: Download prebuilt vector index (no re-embedding)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download data-v1 --repo ${{ github.repository }} --pattern chroma_db.zip --clobber
+          Expand-Archive -Path chroma_db.zip -DestinationPath . -Force
+          python -c "import chromadb,os; c=chromadb.PersistentClient(path='chroma_db'); print('indexed:', c.get_collection('ukr_codex').count())"
 
       - name: Build backend exe (PyInstaller)
         run: pyinstaller server.spec --distpath dist/backend --clean -y

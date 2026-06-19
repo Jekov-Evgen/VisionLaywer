@@ -1,10 +1,13 @@
-# Secrets (НЕ комітимо живий ключ у git — його запікає CI з GitHub Secret)
+# Secrets
 .env
 
 # Python
 .venv/
 __pycache__/
 *.pyc
+
+# Vector index
+chroma_db/
 
 # Build artifacts
 build/
