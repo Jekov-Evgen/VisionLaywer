@@ -220,8 +220,7 @@ async def on_voice(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     try:
         tg_file = await voice.get_file()
         audio_bytes = bytes(await tg_file.download_as_bytearray())
-        client = context.application.bot_data["client"]
-        question = await asyncio.to_thread(transcribe, audio_bytes, "voice.ogg", client)
+        question = await asyncio.to_thread(transcribe, audio_bytes, "voice.ogg")
     except Exception as e:  # noqa: BLE001
         log.exception("voice processing failed")
         await update.message.reply_text(f"Не вдалося розпізнати голос: {type(e).__name__}: {e}")

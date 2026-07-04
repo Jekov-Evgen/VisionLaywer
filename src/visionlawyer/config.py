@@ -27,8 +27,14 @@ EMBED_MODEL = "text-embedding-3-large"
 # використовуємо її і для розпізнавання фото (VISION_MODEL).
 CHAT_MODEL = os.getenv("VL_CHAT_MODEL", "gpt-5.5")
 VISION_MODEL = os.getenv("VL_VISION_MODEL", CHAT_MODEL)
-# Розпізнавання голосу (Whisper). Може бути недоступним у проекті — тоді деградуємо.
-STT_MODEL = os.getenv("VL_STT_MODEL", "whisper-1")
+
+# --- Розпізнавання голосу: ЛОКАЛЬНА модель (faster-whisper, CPU) ---
+# Проект OpenAI не має доступу до whisper-1, тому STT робимо локально — без мережі й ключа.
+# Розмір моделі: tiny/base/small/medium (base — компроміс якість/швидкість/розмір).
+# Модель запікається в Docker-образ під час build (див. Dockerfile), тож працює офлайн.
+STT_LOCAL_MODEL = os.getenv("VL_STT_MODEL", "base")
+STT_COMPUTE = os.getenv("VL_STT_COMPUTE", "int8")   # int8 — швидко на CPU
+STT_LANG = os.getenv("VL_STT_LANG", "") or None      # порожньо = автовизначення (uk/ru)
 
 # --- Параметри RAG ---
 TOP_K = 6
