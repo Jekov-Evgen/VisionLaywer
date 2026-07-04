@@ -37,7 +37,14 @@ def _sources(hits: list[dict]) -> list[str]:
     return out
 
 
-def answer(query: str, client=None, collection=None, k: int = TOP_K) -> dict:
+def answer(query: str, client=None, collection=None, k: int = TOP_K,
+           history: list[dict] | None = None) -> dict:
+    """Відповідь на питання.
+
+    history — попередні пари діалогу у форматі [{"role": "user"/"assistant", ...}],
+    щоб працювали уточнення («а якщо дітей двоє?»). На пошук статей історія не впливає —
+    шукаємо за поточним питанням.
+    """
     client = client or get_client()
     r = retrieve(query, client=client, collection=collection, k=k)
     hits = r["hits"]
@@ -45,10 +52,12 @@ def answer(query: str, client=None, collection=None, k: int = TOP_K) -> dict:
         return {"answer": "У наданих кодексах відповідь відсутня.", "sources": [], "hits": []}
 
     context = _build_context(hits)
-    messages = [
-        {"role": "system", "content": SYSTEM_PROMPT},
-        {"role": "user", "content": f"КОНТЕКСТ:\n{context}\n\nПИТАННЯ: {query}"},
-    ]
+    messages = [{"role": "system", "content": SYSTEM_PROMPT}]
+    if history:
+        messages.extend(history)
+    messages.append(
+        {"role": "user", "content": f"КОНТЕКСТ:\n{context}\n\nПИТАННЯ: {query}"}
+    )
     resp = client.chat.completions.create(
         model=CHAT_MODEL,
         messages=messages,

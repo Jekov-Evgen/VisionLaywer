@@ -1,0 +1,14 @@
+.git
+.venv
+.idea
+__pycache__
+*.pyc
+chroma_db
+chroma_db.zip
+data_laywer
+build
+dist
+desktop
+.env
+.DS_Store
+README.md

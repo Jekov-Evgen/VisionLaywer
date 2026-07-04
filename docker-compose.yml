@@ -1,0 +1,15 @@
+services:
+  bot:
+    build: .
+    image: visionlawyer-bot
+    container_name: visionlawyer-bot
+    restart: unless-stopped
+    env_file: .env            # OPENAIAPI=..., TGBOT=...
+    volumes:
+      # Готовий індекс монтуємо ззовні (в образ не запікаємо 269-МБ базу).
+      # Не :ro — Chroma/SQLite може писати WAL навіть під час читання.
+      - ./chroma_db:/app/chroma_db
+    # Прокидати вибір моделей/лімітів можна тут (або через .env):
+    # environment:
+    #   VL_QUERY_EXPANSION: "1"
+    #   VL_RATE_LIMIT_PER_MIN: "8"
